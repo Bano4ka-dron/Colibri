@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Colibri — учёт, продажи и бронь · тестовый стенд</title>
+<title>ПОВТОР — учёт, продажи и бронь · тестовый стенд</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Golos+Text:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -531,7 +531,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
 <script>
 'use strict';
 /* ================================================================
-   Colibri · тестовый стенд по ТЗ «Учёт, продажи и бронирование»
+   ПОВТОР · тестовый стенд по ТЗ «Учёт, продажи и бронирование»
    Frontend-имитация: данные в localStorage, «БД» — транзакционные
    функции с блокировками. В проде: PostgreSQL + API + argon2.
 ================================================================ */
@@ -737,7 +737,7 @@ function garmentBody(type,c1,c2){
     default:return det('M220 240 L380 240 L390 480 L210 480 Z',c1);
   }
 }
-function barcodeBars(str,x,y,w,h,fg){let out='',cx=x;const codes=(str+'·Colibri').split('').map(c=>c.charCodeAt(0));let i=0;
+function barcodeBars(str,x,y,w,h,fg){let out='',cx=x;const codes=(str+'·ПОВТОР').split('').map(c=>c.charCodeAt(0));let i=0;
   while(cx<x+w-4){const c=codes[i%codes.length];const bw=((c%3)+1)*2;const gap=(((c>>2)%3)+1)*2;if(cx+bw>x+w-4)break;out+='<rect x="'+cx+'" y="'+y+'" width="'+bw+'" height="'+h+'" fill="'+fg+'"/>';cx+=bw+gap;i++}return out}
 function garmentSVG(ph,sku,brand,price){
   const key=JSON.stringify(ph)+sku;if(phCache.has(key))return phCache.get(key);
@@ -757,7 +757,7 @@ function garmentSVG(ph,sku,brand,price){
     inner='<path d="M70 690 L70 310 A230 230 0 0 1 530 310 L530 690 Z" fill="'+bg+'" stroke="#211B12" stroke-width="5"/>'+g
     +'<path d="M70 690 h460" stroke="#211B12" stroke-width="6"/>'
     +'<text x="86" y="726" font-family="IBM Plex Mono,monospace" font-size="15" letter-spacing="2" fill="#6B6250">'+esc(sku)+'</text>'
-    +'<text x="514" y="726" text-anchor="end" font-family="Oswald,sans-serif" font-size="17" font-weight="600" fill="#1D5C43">Colibri</text>'
+    +'<text x="514" y="726" text-anchor="end" font-family="Oswald,sans-serif" font-size="17" font-weight="600" fill="#1D5C43">ПОВТОР</text>'
     +'<path d="M540 96 h24 M552 84 v24" stroke="#D93A1E" stroke-width="4"/><path d="M40 640 h20 M50 630 v20" stroke="#2B4BC8" stroke-width="4"/>';
   }
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760"><rect width="600" height="760" fill="#FBF7EC"/>'+inner+'<filter id="gr"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0"/></filter><rect width="600" height="760" filter="url(#gr)"/></svg>';
@@ -900,7 +900,7 @@ function aiPost(p){
   +'▪ Размер: '+p.size+'\n▪ Состояние: '+p.cond+'\n▪ Бренд: '+p.brand+'\n\n'
   +'Цена: '+p.price.toLocaleString('ru-RU')+' ₽. Торг до '+p.maxDisc+'% — только в магазине.\n'
   +'Бронируйте на 24 часа на сайте и приезжайте на примерку: '+loc.name+', '+loc.addr+'.\n\n'
-  +'Артикул '+p.sku+' — назовите его продавцу.\n#Colibri #винтажспб #секондспб #'+p.brand.toLowerCase().replace(/[^a-zа-я0-9]/gi,'');
+  +'Артикул '+p.sku+' — назовите его продавцу.\n#повтор #винтажспб #секондспб #'+p.brand.toLowerCase().replace(/[^a-zа-я0-9]/gi,'');
 }
 /* CSV */
 function csv(rows){return '\uFEFF'+rows.map(r=>r.map(c=>{const s=String(c??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(';')).join('\r\n')}
@@ -950,7 +950,7 @@ const drHead=t=>'<div class="dr-head">'+t+'<button class="btn btn-ghost btn-ico 
 function renderTopbar(){
   const u=user();
   document.getElementById('topbar').innerHTML=
-   '<a class="brand" href="#top" data-action="brand-home"><b>Colibri<i>●</i></b><span class="lbl">учёт · продажи · бронь</span></a>'
+   '<a class="brand" href="#top" data-action="brand-home"><b>ПОВТОР<i>●</i></b><span class="lbl">учёт · продажи · бронь</span></a>'
   +'<div class="mode-seg" role="tablist">'
   +'<button class="'+(UI.mode==='store'?'on':'')+'" data-action="go-store">'+icon('store',15)+'<span>Витрина</span></button>'
   +'<button class="'+(UI.mode==='staff'?'on':'')+'" data-action="go-staff">'+icon('key',15)+'<span>Служебный вход</span></button></div>'
@@ -1024,7 +1024,7 @@ function storeHTML(){
   +'<div class="hero-cta rv" style="transition-delay:.24s"><a class="btn btn-p btn-big" href="#catalog">'+icon('tag',18)+'Смотреть каталог</a><a class="btn btn-big" href="#how">Как это работает</a></div>'
   +'<div class="hero-stats rv" style="transition-delay:.32s"><div class="hstat"><b>2 + склад</b><span>точки выдачи</span></div><div class="hstat hot"><b>24 ч</b><span>держим бронь</span></div><div class="hstat"><b>1 шт</b><span>каждой вещи</span></div><div class="hstat"><b>до −30%</b><span>торг на месте</span></div></div>'
   +'</div>'
-  +'<div class="hero-right rv" style="transition-delay:.2s"><div class="rot-stamp" id="rot-stamp"><svg class="rotor" viewBox="0 0 330 330"><defs><path id="circ" d="M165,165 m-140,0 a140,140 0 1,1 280,0 a140,140 0 1,1 -280,0"/></defs><circle cx="165" cy="165" r="160" fill="none" stroke="#211B12" stroke-width="2.5"/><circle cx="165" cy="165" r="118" fill="none" stroke="#211B12" stroke-width="1.5" stroke-dasharray="5 6"/><text font-family="Oswald,sans-serif" font-size="21.5" font-weight="600" letter-spacing="4.5" fill="#1D5C43"><textPath href="#circ">Colibri • ВТОРАЯ ЖИЗНЬ ВЕЩЕЙ • СПБ • EST. 2019 • </textPath></text></svg>'
+  +'<div class="hero-right rv" style="transition-delay:.2s"><div class="rot-stamp" id="rot-stamp"><svg class="rotor" viewBox="0 0 330 330"><defs><path id="circ" d="M165,165 m-140,0 a140,140 0 1,1 280,0 a140,140 0 1,1 -280,0"/></defs><circle cx="165" cy="165" r="160" fill="none" stroke="#211B12" stroke-width="2.5"/><circle cx="165" cy="165" r="118" fill="none" stroke="#211B12" stroke-width="1.5" stroke-dasharray="5 6"/><text font-family="Oswald,sans-serif" font-size="21.5" font-weight="600" letter-spacing="4.5" fill="#1D5C43"><textPath href="#circ">ПОВТОР • ВТОРАЯ ЖИЗНЬ ВЕЩЕЙ • СПБ • EST. 2019 • </textPath></text></svg>'
   +'<div class="rot-core"><b>24ч</b><span>бронь</span></div></div><span class="hero-sku">АРТИКУЛ 2611-PNK-0001 · ЕДИНСТВЕННЫЙ ЭКЗЕМПЛЯР · ПРОВЕРЕНО ВРУЧНУЮ</span></div>'
   +'</div></section>'
   +'<div class="marq" aria-hidden="true"><div class="marq-in"><span>'+marq+'</span><span>'+marq+'</span></div></div>'
@@ -1046,7 +1046,7 @@ function storeHTML(){
   +'<section id="spots"><div class="sec-head rv" style="max-width:1280px;margin:0 auto 24px"><h2>Точки и <i>склад</i></h2></div><div class="spots-grid">'
   +['shop1','shop2','stock'].map((k,i)=>{const l=LOCS[k];return '<div class="spot rv" style="transition-delay:'+(i*.1)+'s"><span class="lbl">'+l.short+' · Санкт-Петербург</span><h3>'+l.name+'</h3><p>'+l.addr+'</p><p>'+l.hours+'</p>'+(k==='stock'?'<span class="stamp">выдача по брони</span><p style="font-size:12px;margin-top:8px">Вещь со склада привезём на точку за 1 день — укажите это при брони.</p>':'<a href="https://yandex.ru/maps/?text='+encodeURIComponent('Санкт-Петербург, '+l.addr)+'" target="_blank" rel="noopener">'+icon('arrow',14)+'Построить маршрут</a>')+'</div>'}).join('')
   +'</div></section>'
-  +'<footer><div class="foot-grid"><div class="foot-brand"><b>Colibri</b><p class="lbl" style="margin-top:8px">вторая жизнь вещей · спб</p></div>'
+  +'<footer><div class="foot-grid"><div class="foot-brand"><b>ПОВТОР</b><p class="lbl" style="margin-top:8px">вторая жизнь вещей · спб</p></div>'
   +'<div class="foot-links"><button data-action="go-staff">Служебный вход (PIN)</button><button data-action="help-open">Справка по стенду</button><button data-action="demo-reset">Сбросить демо-данные</button></div>'
   +'<div class="foot-links"><a href="#catalog">Каталог</a><a href="#how">Как купить</a><a href="#spots">Адреса</a></div></div>'
   +'<p class="small-print">Тестовый стенд по ТЗ «Система учёта, продаж и бронирования для сети магазинов (2 точки + склад) с публичным сайтом». Данные — локально в браузере; ИИ-подсказки, эквайринг и SMS имитированы. Сделано без единой стоковой фотографии: все «снимки» — генеративная графика стенда. Входная цена и маржа на витрине не показываются никогда.</p></footer>';
@@ -1131,7 +1131,7 @@ function openReserveModal(id){
 function openResSuccess(r){
   const p=prod(r.productId);
   openModal(moHead('Бронь оформлена','check')+'<div class="mo-body"><div class="ticket"><div class="t-in">'
-  +'<h4>Colibri</h4><p class="t-c" style="font-size:11px">'+LOCS[p.loc].name+' · '+LOCS[p.loc].addr+'</p><div class="t-hr"></div>'
+  +'<h4>ПОВТОР</h4><p class="t-c" style="font-size:11px">'+LOCS[p.loc].name+' · '+LOCS[p.loc].addr+'</p><div class="t-hr"></div>'
   +'<p class="t-c" style="font-size:11px;letter-spacing:2px">КОД БРОНИ</p><div class="code-big">'+r.num+'</div>'
   +'<div class="t-line"><span>'+esc(r.name)+'</span><span>'+money(p.price)+'</span></div>'
   +'<div class="t-line"><span>Телефон</span><span>'+esc(r.phone)+'</span></div>'
@@ -1160,7 +1160,7 @@ function onlineProcess(id,phone){
     const res=commitSale({p:fresh,disc:0,method:'online',delivery:false,comm:'Онлайн-заказ с сайта, тел. '+phone,sellerId:'site',sellerName:'Сайт',loc:fresh.loc});
     if(res.err){closeModal();toast(res.err,'err');return}
     renderCatalogGrid();renderMyRes();
-    openModal(moHead('Заказ оплачен (демо)','check')+'<div class="mo-body"><div class="ticket"><div class="t-in"><h4>Colibri</h4><p class="t-c" style="font-size:11px">онлайн-заказ · демо</p><div class="t-hr"></div>'
+    openModal(moHead('Заказ оплачен (демо)','check')+'<div class="mo-body"><div class="ticket"><div class="t-in"><h4>ПОВТОР</h4><p class="t-c" style="font-size:11px">онлайн-заказ · демо</p><div class="t-hr"></div>'
     +'<div class="code-big">'+res.sale.num+'</div><div class="t-line"><span>'+esc(fresh.name)+'</span><span>'+money(res.sale.total)+'</span></div>'
     +'<div class="t-line"><span>Оплата</span><span>Карта · онлайн</span></div><div class="t-line"><span>Выдача</span><span>'+LOCS[fresh.loc].name+'</span></div>'
     +'<div class="t-hr"></div>'+barcodeSVG(res.sale.num,260,64)+'<p class="t-c" style="font-size:10.5px;margin-top:6px">Покажите номер заказа на точке · '+LOCS[fresh.loc].addr+'</p></div></div>'
@@ -1386,7 +1386,7 @@ function posSell(){
 function openReceipt(s){
   const p=prod(s.productId);
   openModal(moHead('Чек '+s.num,'reg')+'<div class="mo-body"><div class="ticket"><div class="t-in">'
-  +'<h4>Colibri</h4><p class="t-c" style="font-size:11px">'+LOCS[s.loc].name+' · '+LOCS[s.loc].addr+'</p><div class="t-hr"></div>'
+  +'<h4>ПОВТОР</h4><p class="t-c" style="font-size:11px">'+LOCS[s.loc].name+' · '+LOCS[s.loc].addr+'</p><div class="t-hr"></div>'
   +'<div class="t-line"><span>Чек</span><span>'+s.num+'</span></div><div class="t-line"><span>Дата</span><span>'+fmtDT(s.ts)+'</span></div>'
   +'<div class="t-line"><span>Продавец</span><span>'+esc(s.sellerName)+'</span></div>'+(s.resNum?'<div class="t-line"><span>Бронь</span><span>'+s.resNum+'</span></div>':'')
   +'<div class="t-hr"></div><div class="t-line"><span>'+esc(s.name)+'</span><span>'+money(s.price)+'</span></div>'
@@ -1403,13 +1403,13 @@ function openReturnModal(id){
   const s=sale(id);if(!s)return;
   openModal(moHead('Возврат по чеку '+s.num,'undo')+'<div class="mo-body">'
   +'<div class="kv" style="margin-top:0"><div class="k"><span class="lbl">Товар</span><b>'+esc(s.name)+'</b></div><div class="k"><span class="lbl">Сумма возврата</span><b class="neg mono">−'+money(s.total)+'</b></div><div class="k"><span class="lbl">Продажа</span><b>'+fmtDT(s.ts)+' · '+esc(s.sellerName)+'</b></div><div class="k"><span class="lbl">Вернётся в</span><b>'+LOCS[s.loc].name+'</b></div></div>'
-  +'<form data-form="return-form" data-id="'+s.id+'"><div class="field" style="margin:12px 0"><span class="lbl">Причина</span><select class="inp" name="reason"><option>Не подошёл размер</option><option>Брак при Colibriном осмотре</option><option>Отказ покупателя</option></select></div>'
+  +'<form data-form="return-form" data-id="'+s.id+'"><div class="field" style="margin:12px 0"><span class="lbl">Причина</span><select class="inp" name="reason"><option>Не подошёл размер</option><option>Брак при повторном осмотре</option><option>Отказ покупателя</option></select></div>'
   +'<p class="note" style="margin-bottom:16px">'+icon('info',14)+'<span>Возврат привязан к ID оригинальной продажи. Деньги отразятся в отчёте минусом, товар вернётся в остаток точки.</span></p>'
   +'<button class="btn btn-p btn-big btn-w" type="submit">'+icon('undo',17)+'Оформить возврат −'+money(s.total)+'</button></form></div>');
 }
 function downloadLabel(pid){
   const p=prod(pid);if(!p)return;
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300"><rect width="440" height="300" fill="#FBF7EC"/><rect x="6" y="6" width="428" height="288" fill="none" stroke="#211B12" stroke-width="3"/><text x="220" y="42" text-anchor="middle" font-family="Oswald,sans-serif" font-size="24" font-weight="600" fill="#1D5C43">Colibri</text><text x="220" y="76" text-anchor="middle" font-family="Golos Text,sans-serif" font-size="16" fill="#211B12">'+esc(p.name.slice(0,34))+'</text><text x="220" y="102" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" fill="#6B6250">'+esc(p.brand)+' · '+esc(p.size)+' · '+esc(p.cond)+'</text><text x="220" y="146" text-anchor="middle" font-family="Oswald,sans-serif" font-size="40" font-weight="700" fill="#D93A1E">'+p.price.toLocaleString('ru-RU')+' ₽</text>'+barcodeBars(p.sku,70,168,300,72,'#211B12')+'<text x="220" y="266" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" letter-spacing="4" fill="#211B12">'+esc(p.sku)+'</text></svg>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="440" height="300" viewBox="0 0 440 300"><rect width="440" height="300" fill="#FBF7EC"/><rect x="6" y="6" width="428" height="288" fill="none" stroke="#211B12" stroke-width="3"/><text x="220" y="42" text-anchor="middle" font-family="Oswald,sans-serif" font-size="24" font-weight="600" fill="#1D5C43">ПОВТОР</text><text x="220" y="76" text-anchor="middle" font-family="Golos Text,sans-serif" font-size="16" fill="#211B12">'+esc(p.name.slice(0,34))+'</text><text x="220" y="102" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" fill="#6B6250">'+esc(p.brand)+' · '+esc(p.size)+' · '+esc(p.cond)+'</text><text x="220" y="146" text-anchor="middle" font-family="Oswald,sans-serif" font-size="40" font-weight="700" fill="#D93A1E">'+p.price.toLocaleString('ru-RU')+' ₽</text>'+barcodeBars(p.sku,70,168,300,72,'#211B12')+'<text x="220" y="266" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" letter-spacing="4" fill="#211B12">'+esc(p.sku)+'</text></svg>';
   download('label-'+p.sku+'.svg',svg,'image/svg+xml');toast('Этикетка скачана — печать на принтере этикеток','ok');
 }
 
@@ -1897,7 +1897,7 @@ function qaChecks(){
   add('PIN хранится только хэшем',S.users.every(u=>/^[0-9a-f]{16}$/.test(u.pinHash)&&!('pin' in u)),'у всех '+S.users.length+' сотрудников pinHash (16 hex), поля с открытым PIN нет; demoPin — подпись стенда',
     'Сотрудники (админ) → «Сбросить PIN»: новый PIN показывается один раз, в данных остаётся только хэш.');
   const dup=S.products[0];
-  add('Уникальность артикула проверяется',validateSku(dup.sku)!==''&&validateSku('2612-NEW-9999')==='' ,'Colibri '+dup.sku+' отклонён; корректный новый 2612-NEW-9999 принят; формат YYMM-BRAND-XXXX enforced',
+  add('Уникальность артикула проверяется',validateSku(dup.sku)!==''&&validateSku('2612-NEW-9999')==='' ,'повтор '+dup.sku+' отклонён; корректный новый 2612-NEW-9999 принят; формат YYMM-BRAND-XXXX enforced',
     'В форме товара введите существующий артикул — ошибка «Артикул уже занят» и сохранение блокируется.');
   const od=S.transfers.find(t=>t.status==='overdue');
   add('Просрочка перемещения > 48 ч помечается и уведомляет',!!od&&S.notifications.some(n=>n.type==='transfer'&&n.text.includes('просрочено')),od?od.num+' просрочено на '+Math.floor((now()-od.dueAt)/36e5)+' ч, уведомление заведующему в ленте':'просроченных нет — используйте машину времени +48ч',
@@ -1965,7 +1965,7 @@ const Actions={
 'pos-sell':()=>posSell(),
 'sale-return':(el)=>{closeDrawer();openReturnModal(el.dataset.id)},
 'receipt-txt':(el)=>{const s=sale(el.dataset.id);if(!s)return;
-  const lines=['        Colibri · '+LOCS[s.loc].name,LOCS[s.loc].addr,'--------------------------------','Чек: '+s.num,'Дата: '+fmtDT(s.ts),'Продавец: '+s.sellerName,'--------------------------------',s.name,s.sku+'  x1','Цена: '+money(s.price),s.discount?'Скидка: -'+money(s.discount).replace('−',''):'','ИТОГО: '+money(s.total),'Оплата: '+(s.method==='cash'?'Наличные':s.method==='card'?'Карта':'Онлайн (демо)'),s.delivery?'Доставка: '+s.comm:'','--------------------------------','Возврат 14 дней с биркой','Спасибо! Вещь обрела второй дом.'];
+  const lines=['        ПОВТОР · '+LOCS[s.loc].name,LOCS[s.loc].addr,'--------------------------------','Чек: '+s.num,'Дата: '+fmtDT(s.ts),'Продавец: '+s.sellerName,'--------------------------------',s.name,s.sku+'  x1','Цена: '+money(s.price),s.discount?'Скидка: -'+money(s.discount).replace('−',''):'','ИТОГО: '+money(s.total),'Оплата: '+(s.method==='cash'?'Наличные':s.method==='card'?'Карта':'Онлайн (демо)'),s.delivery?'Доставка: '+s.comm:'','--------------------------------','Возврат 14 дней с биркой','Спасибо! Вещь обрела второй дом.'];
   download(s.num+'.txt',lines.filter(Boolean).join('\n'));toast('Чек скачан','ok')},
 'label-dl':(el)=>downloadLabel(el.dataset.id),
 /* products */
@@ -2220,7 +2220,7 @@ function parallaxLoop(){
 document.getElementById('view-store').innerHTML=storeHTML();
 renderTopbar();renderCatalogGrid();initStoreObservers();rafId=requestAnimationFrame(parallaxLoop);tick();
 window.addEventListener('resize',()=>{if(window.innerWidth>900&&UI.sideOpen){UI.sideOpen=false;document.getElementById('side-scrim').hidden=true;const s=document.getElementById('side');if(s)s.classList.remove('open')}});
-console.log('%cColibri · тестовый стенд по ТЗ','font-weight:bold;font-size:14px;color:#1D5C43','\nДемо-PIN: админ 1111 · заведующий 2222 · продавцы 3333 / 4444.\nАвтопроверка ТЗ: Служебный вход → Приёмка (QA).');
+console.log('%cПОВТОР · тестовый стенд по ТЗ','font-weight:bold;font-size:14px;color:#1D5C43','\nДемо-PIN: админ 1111 · заведующий 2222 · продавцы 3333 / 4444.\nАвтопроверка ТЗ: Служебный вход → Приёмка (QA).');
 </script>
 </body>
 </html>
