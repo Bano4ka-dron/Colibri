@@ -1,0 +1,38 @@
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    container_name: colibri-dynamodb
+    user: root
+    working_dir: /home/dynamodblocal
+    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath /home/dynamodblocal/data"
+    ports:
+      - "8001:8000"   # DynamoDB Local доступна на http://localhost:8001
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
+
+  api:
+    build: .
+    container_name: colibri-api
+    ports:
+      - "8000:8000"   # API, Swagger (/docs) и витрина (/) на http://localhost:8000
+    environment:
+      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+      AWS_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      PRODUCTS_TABLE: colibri_products
+      SHIFTS_TABLE: colibri_shifts
+      UPLOADS_ROOT: /app/uploads
+      MAX_PHOTOS_PER_PRODUCT: "10"
+      MAX_PHOTO_SIZE_MB: "10"
+    volumes:
+      # Bind mount: фото лежат в папке проекта ./uploads рядом с index.html,
+      # видны в Проводнике и не удаляются при docker compose down -v.
+      - ./uploads:/app/uploads
+    depends_on:
+      - dynamodb
+    restart: unless-stopped
+
+volumes:
+  dynamodb_data:
