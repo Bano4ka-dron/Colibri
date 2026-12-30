@@ -14,7 +14,7 @@ services:
     build: .
     container_name: colibri-api
     ports:
-      - "8000:8000"   # API, Swagger (/docs) и витрина (/) на http://localhost:8000
+      - "8000:8000"
     environment:
       DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
       AWS_REGION: us-east-1
@@ -26,9 +26,12 @@ services:
       UPLOADS_ROOT: /app/uploads
       MAX_PHOTOS_PER_PRODUCT: "10"
       MAX_PHOTO_SIZE_MB: "10"
+    # ЗАМЕНИТЕ ЭТУ СТРОКУ:
+    command: >
+      sh -c "python scripts/create_tables.py && 
+             python scripts/seed_data.py --if-empty && 
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
     volumes:
-      # Bind mount: фото лежат в папке проекта ./uploads рядом с index.html,
-      # видны в Проводнике и не удаляются при docker compose down -v.
       - ./uploads:/app/uploads
     depends_on:
       - dynamodb

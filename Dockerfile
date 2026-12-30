@@ -13,6 +13,6 @@ COPY . .
 
 EXPOSE 8000
 
-# При старте: создаём таблицы (идемпотентно), сеем демо-данные если база пуста,
-# затем поднимаем API. Витрина доступна на http://localhost:8000/
-CMD ["sh", "-c", "python scripts/create_tables.py && python scripts/seed_data.py --if-empty && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Создаём таблицы (идемпотентно). Демо-товары больше не создаются,
+# демо-смены создаёт entrypoint.sh при запуске через docker-compose.yml.
+CMD ["sh", "-c", "/app/scripts/entrypoint.sh"]

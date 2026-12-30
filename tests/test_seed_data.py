@@ -2,31 +2,21 @@ from app.db import products_table
 from scripts.seed_data import seed
 
 
-def test_seed_data_creates_demo_products_with_photos_and_shifts(client, media_root):
+def test_seed_data_removes_legacy_demo_products_and_creates_shifts(client, media_root):
     written_products, written_shifts = seed(if_empty=False)
-    assert written_products == 3
+    assert written_products == 0  # Демо-товары больше не создаются
     assert written_shifts == 3
 
     catalog = client.get("/api/v1/catalog")
     assert catalog.status_code == 200
     body = catalog.json()
-    assert body["total"] == 3
-    for item in body["items"]:
-        assert item["status"] == "AVAILABLE"
-        assert item["is_ai_draft"] is False
-        # У каждого демо-товара две JPEG-заглушки, сохранённые через сервис.
-        assert len(item["images"]) == 2
-        for url in item["images"]:
-            assert url.startswith(f"/media/products/{item['sku']}/")
-            assert url.endswith(".jpg")
-            folder = media_root / "products" / item["sku"]
-            assert (folder / url.rsplit("/", 1)[-1]).is_file()
-        static = client.get(item["images"][0])
-        assert static.status_code == 200
-        assert static.headers["content-type"].startswith("image/jpeg")
+    assert body["total"] == 0  # Витрина пуста — демо-товары не создаются автоматически
 
     admin = client.get("/api/v1/admin/products").json()
-    assert admin["total"] == 3
+    assert admin["total"] == 0  # Таблица товаров должна быть пустой после чистки стариковых демо
+
+    # Демо-товары больше не записываются в БД через seed
+    assert any(item["sku"].startswith("26") for item in body["items"]) is False
 
     # Активная смена Магазина 1 — с напарником, 50/50
     active = client.get("/api/v1/shifts/active/STORE_1")
@@ -66,10 +56,9 @@ def test_seed_removes_legacy_demo_products_keeps_real_ones_and_fills_only_empty_
     skus = {item["sku"] for item in table.scan()["Items"]}
     assert skus == {"2612-ABC-0001"}
 
-    # Если затем таблица товаров опустеет, --if-empty допишет только демо-товары,
-    # не дублируя уже существующие смены.
+    # Если затем таблица товаров опустеет, --if-empty не пишет демо-товары (они больше не создаются),
+    # но если была пустая таблица смен - они создаются.
     table.delete_item(Key={"sku": "2612-ABC-0001"})
     written_products, written_shifts = seed(if_empty=True)
-    assert written_products == 3
-    assert written_shifts == 0
-    assert table.scan()["Count"] == 3
+    assert written_products == 0  # Демо-товары больше не создаются через seed
+    assert written_shifts == 0   # Смены уже были заполнены в предыдущем шаге

@@ -339,7 +339,7 @@ def test_delete_product_removes_record_and_photos_but_keeps_empty_folder(client,
     create(client, sku)
     response = upload(client, sku, *jpeg_files(2))
     assert response.status_code == 201
-    folder = media_root / "products" / sku
+    folder = uploads_root() / sku
     assert len(list(folder.iterdir())) == 2
 
     deleted = client.delete(f"/api/v1/products/{sku}", headers=auth_headers("u_elena"))
