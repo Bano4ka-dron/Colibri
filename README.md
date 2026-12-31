@@ -1,4 +1,62 @@
-# COLIBRI · Backend MVP (Этап 1)
+# COLIBRI · Backend (Этап 03 — HR, POS, возвраты, отчёты)
+
+Бэкенд на **FastAPI + AWS DynamoDB (boto3) / LocalStack (Docker)**. Реализован полный цикл ТЗ Этапа 03 поверх функций Этапа 1:
+
+- **HR:** найм сотрудников (`POST /api/v1/users`), автоматический 4-значный PIN (хранится только bcrypt-хэш, показывается один раз), вход по PIN (`POST /api/v1/auth/login`) с блокировкой на 5 минут после 3 неверных попыток через таблицу `colibri_login_attempts` с нативным TTL=300 c, увольнение через soft delete (`POST /api/v1/users/{id}/fire` → `status=FIRED`, `fired_at`), запрет физического удаления, немедленная блокировка входа уволенных, статистика и отчёты по денормализованным именам;
+- **Смены:** одиночная (`split_ratio=100/0`) и совместная (`50/50` с напарником из ACTIVE-продавцов того же филиала), закрытие вручную или автоматически (отчёт за смену / 3 часа бездействия, `last_activity` обновляется при любом API-запросе с `shift_id`), уведомления директору/администратору, фоновый воркер каждые 5 минут + ручной запуск;
+- **POS-продажи:** поиск по SKU, взаимный пересчёт цены/скидки, согласование скидок >10% / лимита категории / min_margin (`PENDING_APPROVAL` → `approve` / `reject` / `set-discount`, продавец не может сам подтвердить), `TransactWriteItems` для атомарного списания остатка и создания продажи, защита от двойной продажи, денормализация ФИО продавцов;
+- **Оплаты:** `CASH`, `CARD`, `MIXED` (массив `[{"type":"cash","amount":700},{"type":"card","amount":300}]`, сумма = итогу), `BARTER`, `PARTIAL`, `HONEST_WORD` (обязательный комментарий, `actual_received_amount` отдельно от `total_amount`);
+- **Возвраты:** поиск по номеру чека/артикулу, новый SKU не создаётся (старый → `RETURNED`/`REQUIRES_REPRICING`, `was_returned=true`, метка «БЫЛ В ВОЗВРАТЕ», `return_comment`), новая продажа с отрицательной суммой и `is_return=true`, отдельный способ возврата денег, дефект → `REQUIRES_REPRICING` и скрытие с витрины до переоценки руководителем (`POST /api/v1/products/{sku}/reprice`);
+- **Отчёты:** `GET /api/v1/reports/sales`, `GET /api/v1/reports/employees`, `GET /api/v1/users/{id}/stats` — только по полям продажи, без JOIN; исторические ФИО уволенных сохраняются;
+- **Безопасность:** RBAC проверяется только на сервере, списание (`write-off`) — только `ADMIN`, согласование скидок — только `MANAGER`/`ADMIN`; PIN только bcrypt; health-check `/health` проверяет доступность DynamoDB/LocalStack.
+
+### Быстрый старт Stage 03
+
+```powershell
+docker compose up --build
+```
+
+LocalStack поднимается на `http://localhost:4566`, API — на `http://localhost:8000`, Swagger — `/docs`, health — `/health`. Скрипт `scripts/create_tables.py` создаёт все таблицы (включая TTL для `login_attempts`), `scripts/seed_data.py --if-empty` пишет демо-смены. Фоновый воркер автозакрытия запускается вместе с API (`AUTO_CLOSE_INTERVAL_SECONDS=300`).
+
+### Основные эндпоинты Stage 03
+
+| Назначение | Метод и путь |
+|---|---|
+| Создать сотрудника (первый — bootstrap без авторизации) | `POST /api/v1/users` |
+| Список / карточка / уволить | `GET /api/v1/users`, `GET /api/v1/users/{id}`, `POST /api/v1/users/{id}/fire` |
+| Вход по PIN / текущий сотрудник | `POST /api/v1/auth/login`, `GET /api/v1/auth/me` |
+| Открыть/закрыть смену, отчёт, автозакрытие | `POST /api/v1/shifts/open`, `POST /api/v1/shifts/{id}/close`, `POST /api/v1/shifts/{id}/report`, `POST /api/v1/shifts/auto-close/run` |
+| Продажа (201/202 PENDING_APPROVAL) | `POST /api/v1/sales` |
+| Поиск чека/по SKU, список, чек | `GET /api/v1/sales/search?query=...`, `GET /api/v1/sales`, `GET /api/v1/sales/{sale_id}` |
+| Возврат | `POST /api/v1/sales/{sale_id}/return` или `POST /api/v1/returns` |
+| Заявки на скидку | `GET /api/v1/discount-approvals`, `POST /api/v1/discount-approvals/{id}/approve`, `.../reject`, `.../set-discount` |
+| Переоценка дефекта | `POST /api/v1/products/{sku}/reprice` |
+| Отчёты / уведомления / правила категорий | `GET /api/v1/reports/sales`, `GET /api/v1/reports/employees`, `GET /api/v1/notifications`, `PUT /api/v1/category-rules/{category}` |
+| Health-check DynamoDB/LocalStack | `GET /health` |
+
+Пример продажи со смешанной оплатой:
+
+```json
+POST /api/v1/sales
+{
+  "sku": "2612-BRD-0001",
+  "shift_id": "<uuid>",
+  "payment_type": "MIXED",
+  "payments": [{"type": "cash", "amount": 700}, {"type": "card", "amount": 300}]
+}
+```
+
+Пример бартера: `{"sku": "...", "shift_id": "...", "payment_type": "BARTER", "comment": "Обмен на товар"}` → `total_amount=5000`, `actual_received_amount=0`, `payment_type="BARTER"`.
+
+### Таблицы DynamoDB Stage 03
+
+`colibri_products`, `colibri_shifts`, `colibri_users` (PK `user_id`), `colibri_sales` (PK `sale_id`, SK `timestamp`), `colibri_discount_approvals` (PK `approval_id`), `colibri_sale_drafts`, `colibri_login_attempts` (PK `attempt_key`, TTL `ttl` = 300 c), `colibri_notifications`, `colibri_category_rules`.
+
+> Samosale-лояльность и расчёт зарплаты намеренно не реализованы (заглушка/только `sales_sum` за период). Внешние photo-API не используются.
+
+---
+
+# Ниже — исходная документация Этапа 1 (актуальна для каталога, фото, витрины)
 
 Бэкенд на **FastAPI + AWS DynamoDB (boto3)** для первого этапа проекта COLIBRI:
 
@@ -6,9 +64,6 @@
 - полный жизненный цикл фотографий товара: загрузка, список, удаление, смена главного фото/порядка, очистка при удалении и списании (`WRITTEN_OFF`), раздача `/media`, скрипт очистки сирот;
 - рабочие смены продавцов: открытие (соло или 50/50 с напарником), закрытие со снимком суммы продаж, активная смена магазина, история с фильтрами и пагинацией;
 - обновлённая витрина `index.html`, которая берёт товары из API, а не из захардкоженных массивов, показывает фото и галерею, а в карточке/приёмке позволяет управлять фотографиями, удалять товар и списывать его.
-
-> Вне рамок этапа (намеренно не реализовано): продажи, бронирования, перемещения, инвентаризация, PIN-авторизация, генерация постов для соцсетей.
-> Служебные демо-разделы в `index.html` (касса, брони, отчёты и т.п.) оставлены как демонстрация интерфейса и работают на данных браузера; товары для них подтягиваются из API.
 
 ---
 

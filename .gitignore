@@ -7,3 +7,4 @@ venv/
 *.log
 uploads/*
 !uploads/.gitkeep
+заметки.txt

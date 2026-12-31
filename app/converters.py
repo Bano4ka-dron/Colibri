@@ -18,6 +18,48 @@ def now_iso() -> str:
     )
 
 
+def now_ms() -> int:
+    """Текущее время в epoch-миллисекундах (для timestamp-полей DynamoDB)."""
+
+    return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
+def ms_to_iso(value: Any) -> str | None:
+    """epoch-миллисекунды (или ISO-строка) -> ISO 8601 UTC с суффиксом Z."""
+
+    if value is None:
+        return None
+    if isinstance(value, str):
+        # Старые записи хранили ISO-строку — возвращаем как есть.
+        return value
+    try:
+        dt = datetime.fromtimestamp(float(value) / 1000.0, tz=timezone.utc)
+    except (TypeError, ValueError, OSError):
+        return None
+    return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def value_to_ms(value: Any) -> int | None:
+    """ISO-строка/число -> epoch-миллисекунды."""
+
+    if value is None:
+        return None
+    if isinstance(value, (int, float, Decimal)):
+        number = float(value)
+        # Числа меньше 10^11 считаем секундами, иначе миллисекундами.
+        return int(number * 1000) if number < 100_000_000_000 else int(number)
+    if isinstance(value, str):
+        text = value.strip().replace("Z", "+00:00")
+        try:
+            dt = datetime.fromisoformat(text)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return int(dt.timestamp() * 1000)
+        except ValueError:
+            return None
+    return None
+
+
 def sanitize_for_dynamo(value: Any) -> Any:
     """Убирает None, приводит Enum к значению, нормализует Decimal.
 

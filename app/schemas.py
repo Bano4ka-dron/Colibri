@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -32,6 +32,8 @@ class ProductStatus(str, Enum):
     IN_TRANSIT = "IN_TRANSIT"
     SOLD = "SOLD"
     WRITTEN_OFF = "WRITTEN_OFF"
+    RETURNED = "RETURNED"
+    REQUIRES_REPRICING = "REQUIRES_REPRICING"
 
 
 class StoreId(str, Enum):
@@ -110,6 +112,11 @@ class PublicProductBase(BaseModel):
     pattern: str | None = Field(default=None, max_length=16)
     categories: list[str] = Field(default_factory=list)
     description: str | None = Field(default=None, max_length=4000)
+    # Признаки возврата (ТЗ этап 03)
+    was_returned: bool = False
+    return_comment: str | None = Field(default=None, max_length=2000)
+    return_label: str | None = Field(default=None, max_length=64)
+    requires_review: bool = False
 
     @field_validator("name", "brand", "size", mode="before")
     @classmethod
@@ -218,20 +225,27 @@ class WriteOffRequest(BaseModel):
 # ─────────────────────────── Смены ───────────────────────────
 
 class ShiftOpenRequest(BaseModel):
-    store_id: StoreId
-    primary_seller_id: str = Field(min_length=1, max_length=100)
+    # Stage 03: branch_id/opener_id/partner_id/mode; Stage 1: store_id/primary_seller_id/partner_seller_id
+    store_id: StoreId | None = None
+    branch_id: str | None = Field(default=None, max_length=100)
+    primary_seller_id: str | None = Field(default=None, max_length=100)
+    opener_id: str | None = Field(default=None, max_length=100)
     partner_seller_id: str | None = Field(default=None, max_length=100)
+    partner_id: str | None = Field(default=None, max_length=100)
+    mode: str | None = Field(default=None, max_length=32)
 
-    @field_validator("primary_seller_id", "partner_seller_id", mode="before")
+    @field_validator(
+        "primary_seller_id", "partner_seller_id", "opener_id", "partner_id", "branch_id", mode="before"
+    )
     @classmethod
     def _strip_seller(cls, value):
         if isinstance(value, str):
             value = value.strip()
         return value
 
-    @field_validator("partner_seller_id", mode="before")
+    @field_validator("partner_seller_id", "partner_id", "opener_id", "primary_seller_id", "branch_id", mode="before")
     @classmethod
-    def _empty_partner_is_none(cls, value):
+    def _empty_is_none(cls, value):
         if value is None:
             return None
         if isinstance(value, str) and not value:
@@ -239,9 +253,29 @@ class ShiftOpenRequest(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def _partner_differs_from_primary(self) -> "ShiftOpenRequest":
-        if self.partner_seller_id is not None and self.partner_seller_id == self.primary_seller_id:
+    def _normalize_and_validate(self) -> "ShiftOpenRequest":
+        if self.primary_seller_id is None:
+            self.primary_seller_id = self.opener_id
+        if self.opener_id is None:
+            self.opener_id = self.primary_seller_id
+        if self.partner_seller_id is None:
+            self.partner_seller_id = self.partner_id
+        if self.partner_id is None:
+            self.partner_id = self.partner_seller_id
+        if (
+            self.primary_seller_id
+            and self.partner_seller_id is not None
+            and self.partner_seller_id == self.primary_seller_id
+        ):
             raise ValueError("partner_seller_id must differ from primary_seller_id")
+        if self.mode and self.mode.upper() in ("SOLO", "SINGLE", "ОДИНОЧНАЯ"):
+            self.partner_seller_id = None
+            self.partner_id = None
+        if self.store_id is not None:
+            if self.branch_id is None:
+                self.branch_id = self.store_id.value
+        elif self.branch_id == "WAREHOUSE":
+            raise ValueError("Warehouse cannot open a shift")
         return self
 
 
@@ -251,7 +285,7 @@ class ShiftCloseRequest(BaseModel):
 
 class ShiftOut(BaseModel):
     shift_id: str
-    store_id: StoreId
+    store_id: str
     primary_seller_id: str
     partner_seller_id: str | None = None
     distribution_mode: DistributionMode
@@ -259,6 +293,15 @@ class ShiftOut(BaseModel):
     closed_at: str | None = None
     status: ShiftStatus
     snapshot_sales_total: Decimal = Decimal("0")
+    # Поля ТЗ этапа 03 (совмещены с обратной совместимостью Stage 1)
+    opener_id: str | None = None
+    partner_id: str | None = None
+    auto_closed: bool = False
+    last_activity: str | None = None
+    opened_at_ts: int | None = None
+    closed_at_ts: int | None = None
+    last_activity_ts: int | None = None
+    split_ratio: str | None = None
 
 
 class ShiftHistoryResponse(BaseModel):
@@ -266,3 +309,103 @@ class ShiftHistoryResponse(BaseModel):
     total: int
     limit: int
     next_cursor: str | None = None
+
+# ─────────────────────────── Сотрудники / Auth ───────────────────────────
+
+class UserRole(str, Enum):
+    SELLER = "SELLER"
+    MANAGER = "MANAGER"
+    ADMIN = "ADMIN"
+
+
+class UserStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    FIRED = "FIRED"
+
+
+class LoginRequest(BaseModel):
+    pin: str = Field(min_length=1, max_length=32)
+
+    @field_validator("pin", mode="before")
+    @classmethod
+    def _strip_pin(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: dict
+
+
+class UserCreateRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=200)
+    role: UserRole
+    branch_id: str = Field(min_length=1, max_length=100)
+
+    @field_validator("full_name", "branch_id", mode="before")
+    @classmethod
+    def _strip_fields(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value
+
+
+class PaymentEntry(BaseModel):
+    type: str = Field(min_length=1, max_length=32)
+    amount: Decimal = Field(max_digits=12, decimal_places=2)
+
+
+class SaleCreateRequest(BaseModel):
+    sku: str = Field(min_length=1, max_length=100)
+    shift_id: str | None = Field(default=None, max_length=100)
+    branch_id: str | None = Field(default=None, max_length=100)
+    store_id: str | None = Field(default=None, max_length=100)
+    quantity: int = Field(default=1, ge=1, le=1000)
+    price: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    discount_pct: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    discount: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    payment_type: str | None = Field(default=None, max_length=32)
+    payment_method: str | None = Field(default=None, max_length=32)
+    payments: list[Any] | None = None
+    comment: str | None = Field(default=None, max_length=2000)
+    client_id: str | None = Field(default=None, max_length=100)
+    actual_received_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    actual_received: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    seller_id: str | None = Field(default=None, max_length=100)
+    defect: bool = False
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class DiscountDecisionRequest(BaseModel):
+    approved_discount: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    discount_pct: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    discount: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    comment: str | None = Field(default=None, max_length=2000)
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class ReturnCreateRequest(BaseModel):
+    sale_id: str | None = Field(default=None, max_length=100)
+    receipt_number: str | None = Field(default=None, max_length=100)
+    sku: str | None = Field(default=None, max_length=100)
+    reason: str | None = Field(default=None, max_length=2000)
+    return_comment: str | None = Field(default=None, max_length=2000)
+    comment: str | None = Field(default=None, max_length=2000)
+    defect: bool = False
+    refund_method: str | None = Field(default=None, max_length=32)
+    amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    shift_id: str | None = Field(default=None, max_length=100)
+
+
+class CategoryRuleRequest(BaseModel):
+    max_discount_pct: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+    min_margin_pct: Decimal = Field(default=Decimal("0"), ge=0, le=100, max_digits=5, decimal_places=2)
+
+class RepriceRequest(BaseModel):
+    new_price_out: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    new_price_in: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    comment: str | None = Field(default=None, max_length=2000)

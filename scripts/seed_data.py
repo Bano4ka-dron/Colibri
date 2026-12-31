@@ -63,8 +63,8 @@ def remove_legacy_demo_products() -> int:
     return removed
 
 
-def _iso(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+def _epoch_ms(dt: datetime) -> int:
+    return int(dt.astimezone(timezone.utc).timestamp() * 1000)
 
 
 def build_shifts(now: datetime) -> list[dict]:
@@ -78,19 +78,27 @@ def build_shifts(now: datetime) -> list[dict]:
         status: str,
         snapshot: str,
     ) -> dict:
+        opened_ms = _epoch_ms(opened_at)
+        closed_ms = _epoch_ms(closed_at) if closed_at else None
         item: dict = {
             "shift_id": shift_id,
             "store_id": store_id,
+            "branch_id": store_id,
             "primary_seller_id": primary,
+            "opener_id": primary,
             "distribution_mode": "SPLIT_50_50" if partner else "SOLO",
-            "opened_at": _iso(opened_at),
+            "split_ratio": "50/50" if partner else "100/0",
+            "opened_at": opened_ms,
             "status": status,
             "snapshot_sales_total": Decimal(snapshot),
+            "auto_closed": False,
+            "last_activity": closed_ms if closed_ms is not None else _epoch_ms(now),
         }
         if partner:
             item["partner_seller_id"] = partner
-        if closed_at:
-            item["closed_at"] = _iso(closed_at)
+            item["partner_id"] = partner
+        if closed_ms is not None:
+            item["closed_at"] = closed_ms
         return sanitize_for_dynamo(item)
 
     return [

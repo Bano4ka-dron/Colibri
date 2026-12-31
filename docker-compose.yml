@@ -1,14 +1,25 @@
 services:
-  dynamodb:
-    image: amazon/dynamodb-local:latest
-    container_name: colibri-dynamodb
-    user: root
-    working_dir: /home/dynamodblocal
-    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath /home/dynamodblocal/data"
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: colibri-localstack
+    environment:
+      - SERVICES=dynamodb
+      - DEBUG=0
+      - PERSISTENCE=1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=local
+      - AWS_SECRET_ACCESS_KEY=local
     ports:
-      - "8001:8000"   # DynamoDB Local доступна на http://localhost:8001
+      - "4566:4566"   # LocalStack endpoint: http://localhost:4566
+      - "8001:4566"   # совместимость со старым портом DynamoDB Local
     volumes:
-      - dynamodb_data:/home/dynamodblocal/data
+      - ./dynamodb_data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:4566/_localstack/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
 
   api:
     build: .
@@ -16,26 +27,34 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+      DYNAMODB_ENDPOINT_URL: http://localstack:4566
       AWS_REGION: us-east-1
       AWS_DEFAULT_REGION: us-east-1
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
       PRODUCTS_TABLE: colibri_products
       SHIFTS_TABLE: colibri_shifts
+      USERS_TABLE: colibri_users
+      SALES_TABLE: colibri_sales
+      APPROVALS_TABLE: colibri_discount_approvals
+      SALE_DRAFTS_TABLE: colibri_sale_drafts
+      LOGIN_ATTEMPTS_TABLE: colibri_login_attempts
+      NOTIFICATIONS_TABLE: colibri_notifications
+      CATEGORY_RULES_TABLE: colibri_category_rules
       UPLOADS_ROOT: /app/uploads
       MAX_PHOTOS_PER_PRODUCT: "10"
       MAX_PHOTO_SIZE_MB: "10"
-    # ЗАМЕНИТЕ ЭТУ СТРОКУ:
+      AUTO_CLOSE_INTERVAL_SECONDS: "300"
+      SHIFT_INACTIVITY_TIMEOUT_HOURS: "3"
+    # create_tables ждёт LocalStack, создаёт все таблицы (включая TTL на login_attempts),
+    # затем запускается API с встроенным background-воркером автозакрытия смен (каждые 5 минут).
     command: >
-      sh -c "python scripts/create_tables.py && 
-             python scripts/seed_data.py --if-empty && 
+      sh -c "python scripts/create_tables.py &&
+             python scripts/seed_data.py --if-empty &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
-      - dynamodb
+      localstack:
+        condition: service_healthy
     restart: unless-stopped
-
-volumes:
-  dynamodb_data:

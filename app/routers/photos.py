@@ -11,6 +11,7 @@ import logging
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, File, UploadFile
 
+from ..auth import AuthUser, require_admin
 from ..config import get_settings
 from ..converters import now_iso, to_admin_product_dict
 from ..db import products_table
@@ -363,7 +364,7 @@ def delete_photo(
 def write_off_product(
     sku: str,
     payload: WriteOffRequest,
-    seller_id: str = Depends(get_seller_id),
+    actor: AuthUser = Depends(require_admin),
 ) -> CustomJSONResponse:
     sku = _validate_path_sku(sku)
     table = products_table()

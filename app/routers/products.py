@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from ..converters import now_iso, product_item_from_model, to_admin_product_dict
 from ..db import products_table
 from ..deps import get_seller_id
 from ..errors import ProblemException
+from ..auth import AuthUser, require_manager
 from ..schemas import (
     ProductCreate,
     ProductDeletedResponse,
     ProductOut,
     ProductReplace,
     ProductStatus,
+    RepriceRequest,
     validate_sku,
 )
 from ..serialization import CustomJSONResponse
@@ -220,3 +222,94 @@ def delete_product(
     # Сначала БД (выше), затем диск: только файлы, папка SKU остаётся пустой.
     photo_storage.clear_sku_folder(sku)
     return CustomJSONResponse(content={"sku": sku, "deleted": True})
+
+
+@router.post(
+    "/{sku}/reprice",
+    response_model=ProductOut,
+    summary="Переоценка возвращённого дефектного товара (MANAGER/ADMIN)",
+    description=(
+        "Снимает флаг requires_review, устанавливает новую цену и возвращает товар "
+        "в продажу (status=AVAILABLE) после возврата с дефектом (REQUIRES_REPRICING)."
+    ),
+)
+def reprice_product(
+    sku: str,
+    payload: RepriceRequest,
+    actor: AuthUser = Depends(require_manager),
+) -> CustomJSONResponse:
+    sku = _validate_path_sku(sku)
+    table = products_table()
+    existing = table.get_item(Key={"sku": sku}).get("Item")
+    if not existing:
+        raise ProblemException(404, "Product not found", f"Product with SKU {sku} not found")
+
+    now = now_iso()
+    update_expr = (
+        "SET price_out = :price_out, #status = :available, requires_review = :false, "
+        "price_requires_review = :false, repriced_by = :by, repriced_at = :now, updated_at = :now"
+    )
+    values: dict = {
+        ":price_out": payload.new_price_out,
+        ":available": "AVAILABLE",
+        ":false": False,
+        ":by": actor.user_id,
+        ":now": now,
+    }
+    if payload.new_price_in is not None:
+        update_expr += ", price_in = :price_in"
+        values[":price_in"] = payload.new_price_in
+    if payload.comment:
+        update_expr += ", reprice_comment = :comment"
+        values[":comment"] = payload.comment
+    response = table.update_item(
+        Key={"sku": sku},
+        UpdateExpression=update_expr,
+        ConditionExpression="attribute_exists(sku)",
+        ExpressionAttributeNames={"#status": "status"},
+        ExpressionAttributeValues=values,
+        ReturnValues="ALL_NEW",
+    )
+    return CustomJSONResponse(content=to_admin_product_dict(response["Attributes"]))
+
+
+@router.get(
+    "/search",
+    summary="Поиск товаров по артикулу/названию (для POS-поиска остатков)",
+)
+def search_products(
+    query: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    sku: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+) -> CustomJSONResponse:
+    text = (query or q or sku or "").strip().casefold()
+    table = products_table()
+    items = []
+    kwargs: dict = {}
+    while True:
+        response = table.scan(**kwargs)
+        for item in response.get("Items", []):
+            if status and item.get("status") != status:
+                continue
+            if text and text not in str(item.get("sku", "")).casefold() and text not in str(item.get("name", "")).casefold():
+                continue
+            items.append(to_admin_product_dict(item))
+        last_key = response.get("LastEvaluatedKey")
+        if not last_key:
+            break
+        kwargs["ExclusiveStartKey"] = last_key
+    return CustomJSONResponse(content={"items": items, "total": len(items)})
+
+
+@router.get(
+    "/{sku}",
+    response_model=ProductOut,
+    summary="Карточка товара по SKU (POS-подстановка из остатков)",
+)
+def get_product(sku: str) -> CustomJSONResponse:
+    sku = _validate_path_sku(sku)
+    item = products_table().get_item(Key={"sku": sku}).get("Item")
+    if not item:
+        raise ProblemException(404, "Product not found", f"Product with SKU {sku} not found")
+    return CustomJSONResponse(content=to_admin_product_dict(item))

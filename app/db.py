@@ -1,4 +1,4 @@
-"""Подключение к DynamoDB (реальный AWS или DynamoDB Local)."""
+"""Подключение к DynamoDB (реальный AWS или DynamoDB Local/LocalStack)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,34 @@ def products_table():
 
 def shifts_table():
     return get_dynamodb_resource().Table(get_settings().shifts_table)
+
+
+def users_table():
+    return get_dynamodb_resource().Table(get_settings().users_table)
+
+
+def sales_table():
+    return get_dynamodb_resource().Table(get_settings().sales_table)
+
+
+def approvals_table():
+    return get_dynamodb_resource().Table(get_settings().approvals_table)
+
+
+def sale_drafts_table():
+    return get_dynamodb_resource().Table(get_settings().sale_drafts_table)
+
+
+def login_attempts_table():
+    return get_dynamodb_resource().Table(get_settings().login_attempts_table)
+
+
+def notifications_table():
+    return get_dynamodb_resource().Table(get_settings().notifications_table)
+
+
+def category_rules_table():
+    return get_dynamodb_resource().Table(get_settings().category_rules_table)
 
 
 def get_dynamodb_client():

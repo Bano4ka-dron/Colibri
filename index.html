@@ -2481,7 +2481,7 @@ plxTick=true;requestAnimationFrame(()=>{const y=Math.min(window.scrollY,900);$$(
 /* ═══════════ init ═══════════ */
 function init(){
 $('#marq').innerHTML=(['PINKO','MAJE','SANDRO','FURLA','MAX MARA','LIU JO','TWINSET','DKNY','ARMANI','MICHAEL KORS','GUESS'].map(b=>`${b} <em>✦</em>`).join(' ')).repeat(2);
-$('#rmap').innerHTML=ROADMAP.map((r,ix)=>`<div class="rstep rv${ix<2?' done':''}"><div class="rn">ЭТАП ${r[0]}${ix<2?' · в работе на стенде':''}</div><h3>${r[1]}</h3><p>${r[2]}</p></div>`).join('');
+$('#rmap').innerHTML=ROADMAP.map((r,ix)=>`<div class="rstep rv${ix<3?' done':''}"><div class="rn">ЭТАП ${r[0]}${ix<3?' · в работе на стенде':''}</div><h3>${r[1]}</h3><p>${r[2]}</p></div>`).join('');
 renderCatalog();shiftChip();
 loadCatalog();
 fetchAdminProducts().then(ok=>{if(ok){if(!$('#staff').hidden){const r=REFRESH[TAB];if(r)r()}badges()}});
